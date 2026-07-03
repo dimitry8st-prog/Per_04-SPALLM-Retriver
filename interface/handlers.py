@@ -7,7 +7,21 @@ from telegram import Update
 from telegram.ext import ContextTypes
 import logging
 
+from utils.telegram_formatter import format_for_telegram, split_message
+
 logger = logging.getLogger(__name__)
+
+
+def _is_about_conversation(query: str) -> bool:
+    """Определяет, спрашивает ли пользователь о текущем диалоге."""
+    q = query.lower()
+    indicators = (
+        'предыдущ', 'последн', 'диалог', 'обсуждали', 'говорили',
+        'мой вопрос', 'твой ответ', 'что я спрашивал', 'что мы говорили',
+        'история сообщ', 'история чата', 'до этого', 'в этом разговоре',
+        'написал я', 'сказал я', 'ты отвечал', 'ты говорил',
+    )
+    return any(indicator in q for indicator in indicators)
 
 
 class BotHandlers:
@@ -126,14 +140,25 @@ class BotHandlers:
         """Обработчик команды /clear - очистка истории диалога"""
         user_id = update.effective_user.id
         
-        session = self.session_manager.get_session(user_id)
-        if session:
-            session.clear_conversation_history()
+        session = self.session_manager.get_or_create_session(user_id)
+        had_history = bool(session.conversation_history)
+        self.session_manager.clear_conversation_history(user_id)
+        
+        if had_history:
             await update.message.reply_text("✅ История диалога очищена!")
         else:
             await update.message.reply_text("ℹ️ История диалога пуста.")
         
         logger.info(f"Пользователь {user_id} очистил историю")
+    
+    async def _send_formatted(self, update: Update, text: str):
+        """Отправляет ответ с HTML-форматированием для Telegram."""
+        formatted = format_for_telegram(text)
+        for part in split_message(formatted):
+            try:
+                await update.message.reply_text(part, parse_mode="HTML")
+            except Exception:
+                await update.message.reply_text(part)
     
     async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Обработчик текстовых сообщений (вопросов пользователя)"""
@@ -151,11 +176,8 @@ class BotHandlers:
             self.user_db.create_or_update_user(user_id, name=user_name)
             self.user_db.increment_message_count(user_id)
             
-            # Получаем или создаем сессию
-            session = self.session_manager.get_or_create_session(user_id)
-            
-            # Добавляем запрос пользователя в историю
-            session.add_message("user", user_query)
+            # Получаем или создаем сессию и сохраняем запрос пользователя
+            session = self.session_manager.add_message(user_id, "user", user_query)
             
             # 1. Получаем релевантный контекст из векторной БД
             logger.info(f"Поиск контекста для запроса: {user_query}")
@@ -163,26 +185,33 @@ class BotHandlers:
             
             logger.info(f"Найдено документов: {len(documents)}")
             
-            # 2. Получаем историю диалога
+            # 2. Получаем историю диалога (без текущего сообщения — оно передаётся отдельно)
             conversation_history = session.get_conversation_history(
                 max_messages=10,
                 include_timestamps=False
+            )
+            prior_history = conversation_history[:-1] if conversation_history else None
+            
+            logger.info(
+                f"История диалога для {user_id}: "
+                f"{len(prior_history) if prior_history else 0} сообщений"
             )
             
             # 3. Генерируем ответ
             answer = self.response_generator.generate(
                 query=user_query,
                 context_documents=documents,
-                conversation_history=conversation_history[:-1] if conversation_history else None
+                conversation_history=prior_history
             )
             
             # 4. Добавляем ответ в историю
-            session.add_message("assistant", answer)
+            self.session_manager.add_message(user_id, "assistant", answer)
             
             # 5. Форматируем ответ с источниками
             sources = self.context_retriever.get_sources(documents)
+            about_conversation = _is_about_conversation(user_query) and prior_history
             
-            if sources:
+            if sources and not about_conversation:
                 sources_text = "\n\n📚 Источники:\n" + "\n".join([
                     f"• {src}" for src in sources
                 ])
@@ -191,7 +220,7 @@ class BotHandlers:
                 full_response = answer
             
             # 6. Отправляем ответ
-            await update.message.reply_text(full_response)
+            await self._send_formatted(update, full_response)
             
             logger.info(f"Ответ отправлен пользователю {user_id}")
         

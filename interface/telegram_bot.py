@@ -92,5 +92,8 @@ class TelegramBot:
         logger.info("Бот готов к работе! Нажмите Ctrl+C для остановки.")
         
         # Запускаем бота
-        self.application.run_polling(allowed_updates=Update.ALL_TYPES)
+        self.application.run_polling(
+            allowed_updates=Update.ALL_TYPES,
+            drop_pending_updates=True,
+        )
 

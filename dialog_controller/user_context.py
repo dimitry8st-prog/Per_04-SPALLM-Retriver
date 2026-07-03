@@ -93,6 +93,7 @@ class UserContext:
     def clear_conversation_history(self):
         """Очищает историю диалога."""
         self.conversation_history = []
+        self.message_count = 0
         logger.info(f"История диалога очищена для {self.user_id}")
     
     def update_last_activity(self):

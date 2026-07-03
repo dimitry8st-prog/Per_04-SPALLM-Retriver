@@ -5,11 +5,15 @@
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 from dotenv import load_dotenv
 
-# Загружаем переменные окружения
-load_dotenv()
+# Загружаем .env из agent/ и из корня проекта (PER_04/)
+_agent_dir = Path(__file__).resolve().parent.parent
+_project_root = _agent_dir.parent
+load_dotenv(_agent_dir / ".env")
+load_dotenv(_project_root / ".env")
 
 
 @dataclass
@@ -20,7 +24,7 @@ class Settings:
     telegram_token: str
     
     # AI Provider (выбор: "openai" или "gigachat")
-    ai_provider: str = "gigachat"
+    ai_provider: str = "openai"
     
     # OpenAI
     openai_api_key: Optional[str] = None
@@ -110,6 +114,32 @@ class Settings:
             gigachat_model=os.getenv("GIGACHAT_MODEL", "GigaChat"),
             gigachat_temperature=float(os.getenv("GIGACHAT_TEMPERATURE", "0.7")),
             gigachat_max_tokens=int(os.getenv("GIGACHAT_MAX_TOKENS", "1000")),
+            gigachat_verify_ssl=os.getenv("GIGACHAT_VERIFY_SSL", "false").lower() == "true",
+            chroma_persist_dir=os.getenv("CHROMA_PERSIST_DIR", "./chroma_db"),
+            chroma_collection=os.getenv("CHROMA_COLLECTION", "documents"),
+        )
+    
+    @classmethod
+    def from_env_for_indexing(cls) -> "Settings":
+        """
+        Создает настройки для индексации документов.
+        Требует только OPENAI_API_KEY (для embeddings).
+        """
+        openai_api_key = os.getenv("OPENAI_API_KEY")
+        if not openai_api_key:
+            raise ValueError(
+                "OPENAI_API_KEY не установлен. "
+                "Установите переменную окружения или создайте .env файл."
+            )
+        
+        return cls(
+            telegram_token=os.getenv("TELEGRAM_BOT_TOKEN", ""),
+            ai_provider=os.getenv("AI_PROVIDER", "openai").lower(),
+            openai_api_key=openai_api_key,
+            openai_embedding_model=os.getenv(
+                "OPENAI_EMBEDDING_MODEL",
+                "text-embedding-3-small"
+            ),
             chroma_persist_dir=os.getenv("CHROMA_PERSIST_DIR", "./chroma_db"),
             chroma_collection=os.getenv("CHROMA_COLLECTION", "documents"),
         )

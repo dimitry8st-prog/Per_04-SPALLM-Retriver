@@ -26,6 +26,9 @@ user_data.json
 # Logs
 *.log
 
+# Bot instance lock
+.bot.lock
+
 # IDE
 .vscode/
 .idea/

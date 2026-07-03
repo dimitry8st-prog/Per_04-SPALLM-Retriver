@@ -151,7 +151,7 @@ def main():
     
     # Загружаем настройки
     try:
-        settings = Settings.from_env()
+        settings = Settings.from_env_for_indexing()
     except ValueError as e:
         print(f"✗ Ошибка настроек: {e}")
         print("\nУстановите OPENAI_API_KEY в переменных окружения или .env файле")
@@ -165,7 +165,8 @@ def main():
     vector_db = VectorDatabase(
         persist_directory=settings.chroma_persist_dir,
         collection_name=settings.chroma_collection,
-        openai_api_key=settings.openai_api_key
+        openai_api_key=settings.openai_api_key,
+        embedding_model=settings.openai_embedding_model
     )
     
     vector_db.get_or_create_collection()

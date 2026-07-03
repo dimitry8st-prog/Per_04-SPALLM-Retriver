@@ -158,3 +158,25 @@ class UserDatabase:
         """
         return len(self.users)
 
+    def get_conversation_history(self, user_id: str) -> list:
+        """Возвращает сохранённую историю диалога пользователя."""
+        user = self.users.get(str(user_id))
+        if not user:
+            return []
+        return user.get("conversation_history", [])
+
+    def set_conversation_history(self, user_id: str, history: list):
+        """Сохраняет историю диалога пользователя."""
+        user_id = str(user_id)
+        if user_id not in self.users:
+            self.create_or_update_user(user_id)
+        self.users[user_id]["conversation_history"] = history
+        self._save_users()
+
+    def clear_conversation_history(self, user_id: str):
+        """Очищает сохранённую историю диалога пользователя."""
+        user_id = str(user_id)
+        if user_id in self.users:
+            self.users[user_id]["conversation_history"] = []
+            self._save_users()
+

@@ -112,10 +112,13 @@ class GigaChatClient:
             token_data = response.json()
             self._access_token = token_data['access_token']
             
-            # Устанавливаем время истечения токена (обычно 30 минут)
-            # Вычитаем 5 минут для запаса
-            expires_in = token_data.get('expires_at', 1800) - 300
-            self._token_expires_at = time.time() + expires_in
+            # expires_at — Unix timestamp в миллисекундах; expires_in — секунды до истечения
+            expires_at = token_data.get('expires_at')
+            if expires_at:
+                self._token_expires_at = (expires_at / 1000) - 300
+            else:
+                expires_in = token_data.get('expires_in', 1800)
+                self._token_expires_at = time.time() + expires_in - 300
             
             logger.info("Access token успешно получен")
             return self._access_token

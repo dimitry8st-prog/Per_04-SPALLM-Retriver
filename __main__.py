@@ -2,7 +2,10 @@
 Позволяет запускать agent как модуль: python -m agent
 """
 
-from agent.main import main
+try:
+    from agent.main import main
+except ModuleNotFoundError:
+    from main import main
 
 if __name__ == "__main__":
     main()

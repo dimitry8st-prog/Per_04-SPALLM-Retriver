@@ -19,7 +19,8 @@ class VectorDatabase:
         self,
         persist_directory: str,
         collection_name: str,
-        openai_api_key: str
+        openai_api_key: str,
+        embedding_model: str = "text-embedding-3-small"
     ):
         """
         Инициализирует векторную БД.
@@ -31,6 +32,7 @@ class VectorDatabase:
         """
         self.persist_directory = persist_directory
         self.collection_name = collection_name
+        self.embedding_model = embedding_model
         
         # Инициализируем OpenAI
         openai.api_key = openai_api_key
@@ -154,7 +156,7 @@ class VectorDatabase:
             try:
                 response = self.openai.embeddings.create(
                     input=batch,
-                    model="text-embedding-3-small"
+                    model=self.embedding_model
                 )
                 
                 batch_embeddings = [item.embedding for item in response.data]
